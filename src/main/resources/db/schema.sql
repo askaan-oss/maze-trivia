@@ -21,8 +21,8 @@ CREATE TABLE IF NOT EXISTS questions (
 CREATE TABLE IF NOT EXISTS match_results (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     room_code VARCHAR(10) NOT NULL,
-    student_id VARCHAR(20) NOT NULL,
-    player_name VARCHAR(50) NOT NULL,
+    student_id VARCHAR(50) NOT NULL,
+    player_name VARCHAR(120) NOT NULL,
     guards_cleared INT NOT NULL DEFAULT 0,
     lives_left INT NOT NULL DEFAULT 5,
     finish_time_ms BIGINT DEFAULT NULL,

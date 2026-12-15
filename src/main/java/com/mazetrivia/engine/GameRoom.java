@@ -79,7 +79,11 @@ public class GameRoom {
 
     public synchronized void joinPlayer(WebSocketSession session, String rawMssv, String rawName) {
         String sessionId = session.getId();
-        sessions.put(sessionId, session);
+
+        // 0. Chống bấm đúp (gửi lặp JOIN từ cùng 1 kết nối đã ở trong phòng)
+        if (players.containsKey(sessionId)) {
+            return;
+        }
 
         // 1. Kiểm tra trạng thái phòng: chỉ nhận khi WAITING
         if (status != RoomStatus.WAITING) {
@@ -89,7 +93,16 @@ public class GameRoom {
         }
 
         String mssv = (rawMssv != null ? rawMssv.trim().toUpperCase() : "").replaceAll("[^A-Z0-9]", "");
+        if (mssv.length() > 50) {
+            mssv = mssv.substring(0, 50);
+        }
+
         String name = rawName != null ? rawName.trim() : "Sinh Viên";
+        if (name.isEmpty()) {
+            name = "Sinh Viên";
+        } else if (name.length() > 120) {
+            name = name.substring(0, 120);
+        }
 
         if (mssv.isEmpty()) {
             Map<String, Object> err = Map.of("t", "JOIN_ERR", "msg", "MSSV không hợp lệ!");
@@ -113,6 +126,7 @@ public class GameRoom {
 
         PlayerState player = new PlayerState(sessionId, roomCode, mssv, name, spawnX, spawnY);
         player.setStatus(PlayerStatus.WAITING);
+        sessions.put(sessionId, session);
         players.put(sessionId, player);
 
         // Ghi DB bất đồng bộ lúc JOIN

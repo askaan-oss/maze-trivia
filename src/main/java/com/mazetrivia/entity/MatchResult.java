@@ -18,10 +18,10 @@ public class MatchResult {
     @Column(name = "room_code", nullable = false, length = 10)
     private String roomCode;
 
-    @Column(name = "student_id", nullable = false, length = 20)
+    @Column(name = "student_id", nullable = false, length = 50)
     private String studentId;
 
-    @Column(name = "player_name", nullable = false, length = 50)
+    @Column(name = "player_name", nullable = false, length = 120)
     private String playerName;
 
     @Column(name = "guards_cleared", nullable = false)

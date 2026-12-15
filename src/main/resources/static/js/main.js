@@ -122,8 +122,21 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // 1. Xử lý Form Vào Phòng (#view-join)
-    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+    // 1. Xử lý Form Vào Phòng (#view-join) — Chống bấm đúp (double-click) & kiểm tra WebSocket
+    const btnJoinRoom = document.getElementById('btnJoinRoom');
+    let joinPendingTimer = null;
+
+    function resetJoinButton() {
+        if (joinPendingTimer) {
+            clearTimeout(joinPendingTimer);
+            joinPendingTimer = null;
+        }
+        if (btnJoinRoom) btnJoinRoom.disabled = false;
+    }
+
+    btnJoinRoom.addEventListener('click', () => {
+        if (btnJoinRoom.disabled) return;
+
         const roomCode = document.getElementById('joinRoomCode').value.trim().toUpperCase();
         const mssv = document.getElementById('joinMssv').value.trim();
         const name = document.getElementById('joinName').value.trim();
@@ -133,10 +146,20 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        if (!network.ws || network.ws.readyState !== WebSocket.OPEN) {
+            showJoinError('Đang kết nối máy chủ, vui lòng thử lại sau 1 giây...');
+            return;
+        }
+
         joinError.style.display = 'none';
         currentRoomCode = roomCode;
         currentMssv = mssv;
         currentName = name;
+
+        btnJoinRoom.disabled = true;
+        joinPendingTimer = setTimeout(() => {
+            resetJoinButton();
+        }, 5000);
 
         // Gửi gói JOIN qua WebSocket
         network.send({
@@ -160,10 +183,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     network.on('disconnected', () => {
         if (disconnectBanner) disconnectBanner.style.display = 'block';
+        resetJoinButton();
     });
 
     // Nhận phản hồi JOIN_OK
     network.on('JOIN_OK', (data) => {
+        resetJoinButton();
         myStatus = 'WAITING';
         waitingRoomCode.textContent = data.roomCode;
         if (data.minGuards) {
@@ -180,6 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Nhận thông báo lỗi JOIN_ERR
     network.on('JOIN_ERR', (data) => {
+        resetJoinButton();
         showJoinError(data.msg || 'Không thể vào phòng!');
         switchView(viewJoin);
     });
