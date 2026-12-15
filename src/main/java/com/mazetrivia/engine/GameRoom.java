@@ -40,6 +40,7 @@ public class GameRoom {
     private long endTimeMs = 0L;
 
     private final Map<String, PlayerState> players = new ConcurrentHashMap<>();
+    private final Map<String, PlayerState> disconnectedPlayers = new ConcurrentHashMap<>();
     private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
     private final Set<WebSocketSession> adminSessions = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<String, Long> chestRespawnAt = new ConcurrentHashMap<>();
@@ -85,13 +86,7 @@ public class GameRoom {
             return;
         }
 
-        // 1. Kiểm tra trạng thái phòng: chỉ nhận khi WAITING
-        if (status != RoomStatus.WAITING) {
-            Map<String, Object> err = Map.of("t", "JOIN_ERR", "msg", "Phòng đã bắt đầu hoặc đã kết thúc, không thể vào thêm!");
-            sendToSession(session, packetCodec.toJson(err));
-            return;
-        }
-
+        // 1. Chuẩn hóa & cắt an toàn độ dài MSSV / Họ tên
         String mssv = (rawMssv != null ? rawMssv.trim().toUpperCase() : "").replaceAll("[^A-Z0-9]", "");
         if (mssv.length() > 50) {
             mssv = mssv.substring(0, 50);
@@ -117,6 +112,85 @@ public class GameRoom {
                 sendToSession(session, packetCodec.toJson(err));
                 return;
             }
+        }
+
+        // 3. Cho phép kết nối lại giữa trận (Mid-Game Reconnect) nếu MSSV đã từng vào phòng chờ trước đó
+        if (status == RoomStatus.PLAYING) {
+            PlayerState saved = disconnectedPlayers.remove(mssv);
+            if (saved == null) {
+                Map<String, Object> err = Map.of("t", "JOIN_ERR", "msg", "Phòng đã bắt đầu hoặc đã kết thúc, không thể vào thêm!");
+                sendToSession(session, packetCodec.toJson(err));
+                return;
+            }
+
+            saved.setSessionId(sessionId);
+            boolean resumeTrivia = false;
+            if (saved.getStatus() == PlayerStatus.DISCONNECTED) {
+                if (saved.getActiveQuestionId() != null && saved.getActiveGuardId() != null) {
+                    saved.setStatus(PlayerStatus.IN_TRIVIA);
+                    resumeTrivia = true;
+                } else {
+                    saved.setStatus(PlayerStatus.MOVING);
+                }
+                matchResultService.recordStatusUpdate(saved.getMatchResultId(), PlayerStatus.MOVING, saved.getClearedCount(), saved.getLives(), null);
+            }
+
+            sessions.put(sessionId, session);
+            players.put(sessionId, saved);
+
+            log.info("[GameRoom {}] Sinh viên {} - {} đã KẾT NỐI LẠI tại ({}, {}) | Chìa: {} | Mạng: {} | Trạng thái: {}",
+                    roomCode, mssv, saved.getPlayerName(), saved.getX(), saved.getY(),
+                    saved.getClearedCount(), saved.getLives(), saved.getStatus());
+
+            Map<String, Object> reconnectStart = new LinkedHashMap<>();
+            reconnectStart.put("t", "GAME_START");
+            reconnectStart.put("reconnected", true);
+            reconnectStart.put("w", mazeMap.getWidth());
+            reconnectStart.put("h", mazeMap.getHeight());
+            reconnectStart.put("grid", mazeMap.getGrid());
+            reconnectStart.put("exitX", mazeMap.getExitX());
+            reconnectStart.put("exitY", mazeMap.getExitY());
+            reconnectStart.put("spawnX", saved.getX());
+            reconnectStart.put("spawnY", saved.getY());
+            reconnectStart.put("endTimeMs", endTimeMs);
+            reconnectStart.put("serverNowMs", System.currentTimeMillis());
+            reconnectStart.put("minGuards", minGuards);
+            reconnectStart.put("totalGuards", mazeMap.getGuardPositions().size());
+            reconnectStart.put("clearedGuards", new ArrayList<>(saved.getClearedGuards()));
+            reconnectStart.put("hiddenChests", new ArrayList<>(chestRespawnAt.keySet()));
+            reconnectStart.put("lives", saved.getLives());
+            reconnectStart.put("hasShield", saved.isHasShield());
+            reconnectStart.put("status", saved.getStatus().name());
+            sendToSession(session, packetCodec.toJson(reconnectStart));
+
+            // Chống F5 né câu hỏi: bật lại ngay đúng câu hỏi đang trả lời dở
+            if (resumeTrivia) {
+                Question q = questionCacheService.getById(saved.getActiveQuestionId());
+                if (q != null) {
+                    TriviaPromptDto triviaDto = new TriviaPromptDto(
+                            saved.getActiveGuardId(),
+                            q.getContent(),
+                            List.of("A. " + q.getOptA(), "B. " + q.getOptB(), "C. " + q.getOptC(), "D. " + q.getOptD())
+                    );
+                    sendToSession(session, packetCodec.toJson(triviaDto));
+                } else {
+                    saved.setStatus(PlayerStatus.MOVING);
+                    saved.setActiveGuardId(null);
+                    saved.setActiveQuestionId(null);
+                }
+            } else if (saved.getStatus() == PlayerStatus.ESCAPED || saved.getStatus() == PlayerStatus.ELIMINATED) {
+                sendToSession(session, createPodiumUpdateJson(false));
+            }
+
+            broadcastSnap();
+            return;
+        }
+
+        // 4. Kiểm tra trạng thái phòng: chỉ nhận người mới khi WAITING
+        if (status != RoomStatus.WAITING) {
+            Map<String, Object> err = Map.of("t", "JOIN_ERR", "msg", "Phòng đã bắt đầu hoặc đã kết thúc, không thể vào thêm!");
+            sendToSession(session, packetCodec.toJson(err));
+            return;
         }
 
         int[][] spawns = mazeMap.getSpawnPoints();
@@ -210,6 +284,7 @@ public class GameRoom {
 
         status = RoomStatus.FINISHED;
         chestRespawnAt.clear();
+        disconnectedPlayers.clear();
         log.info("[GameRoom {}] 🏁 KẾT THÚC TRẬN ĐẤU. Lý do: {}", roomCode, reason);
 
         // Những người còn lại chưa thoát chuyển sang TIMED_OUT
@@ -244,8 +319,12 @@ public class GameRoom {
                 broadcastLobbyUpdate();
             } else if (status == RoomStatus.PLAYING) {
                 if (removed.getStatus() == PlayerStatus.MOVING || removed.getStatus() == PlayerStatus.IN_TRIVIA) {
+                    // Giữ nguyên activeGuardId & activeQuestionId để chống F5 né câu hỏi
                     removed.setStatus(PlayerStatus.DISCONNECTED);
+                    disconnectedPlayers.put(removed.getStudentId(), removed);
                     matchResultService.recordStatusUpdate(removed.getMatchResultId(), PlayerStatus.DISCONNECTED, removed.getClearedCount(), removed.getLives(), null);
+                } else if (removed.getStatus() == PlayerStatus.ESCAPED || removed.getStatus() == PlayerStatus.ELIMINATED) {
+                    disconnectedPlayers.put(removed.getStudentId(), removed);
                 }
                 broadcastSnap();
                 broadcastPodiumUpdate();

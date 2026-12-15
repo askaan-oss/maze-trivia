@@ -45,6 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let mySpawnX = 1;
     let mySpawnY = 1;
     let cachedWinners = [];
+    let hasJoinedRoom = false;
 
     // Tự động điền mã phòng từ tham số URL ?room= nếu có
     const urlParams = new URLSearchParams(window.location.search);
@@ -179,6 +180,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // 2. Lắng nghe các sự kiện WebSocket
     network.on('connected', () => {
         if (disconnectBanner) disconnectBanner.style.display = 'none';
+        // Tự động nối lại phiên chơi khi mạng hồi phục mà không cần nhập lại thông tin
+        if (hasJoinedRoom && currentRoomCode && currentMssv && myStatus !== 'TIMED_OUT') {
+            network.send({
+                t: 'JOIN',
+                roomCode: currentRoomCode,
+                mssv: currentMssv,
+                name: currentName
+            });
+        }
     });
 
     network.on('disconnected', () => {
@@ -189,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Nhận phản hồi JOIN_OK
     network.on('JOIN_OK', (data) => {
         resetJoinButton();
+        hasJoinedRoom = true;
         myStatus = 'WAITING';
         waitingRoomCode.textContent = data.roomCode;
         if (data.minGuards) {
@@ -233,28 +244,56 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Admin bấm Start -> Toàn bộ chuyển sang GAME_START
+    // Admin bấm Start (hoặc kết nối lại giữa trận) -> GAME_START
     network.on('GAME_START', (data) => {
-        myStatus = 'MOVING';
+        resetJoinButton();
+        hasJoinedRoom = true;
+        const isReconnect = Boolean(data.reconnected);
+        const preserveExplored = isReconnect && renderer.grid !== null;
+
+        myStatus = data.status || 'MOVING';
         cachedWinners = [];
         if (data.minGuards) {
             currentMinGuards = data.minGuards;
         }
         if (data.spawnX !== undefined) mySpawnX = data.spawnX;
         if (data.spawnY !== undefined) mySpawnY = data.spawnY;
+
         lastTimeStr = '';
         lastCoordsStr = '';
         lastGuardsStr = '';
         lastLivesRendered = -1;
         lastShieldRendered = null;
-        updateShieldHud(false);
-        if (hudTorchItem) hudTorchItem.style.display = 'none';
+
+        const restoredShield = Boolean(data.hasShield);
+        renderer.myHasShield = restoredShield;
+        updateShieldHud(restoredShield);
+        if (!isReconnect && hudTorchItem) hudTorchItem.style.display = 'none';
+
         switchView(viewGame);
-        renderer.setMap(data.w, data.h, data.grid, currentMinGuards, mySpawnX, mySpawnY);
+        renderer.setMap(
+            data.w,
+            data.h,
+            data.grid,
+            currentMinGuards,
+            mySpawnX,
+            mySpawnY,
+            data.clearedGuards || null,
+            data.hiddenChests || null,
+            preserveExplored
+        );
+
+        const clearedCount = Array.isArray(data.clearedGuards) ? data.clearedGuards.length : 0;
         if (guardsEl) {
             const valSpan = guardsEl.querySelector('.guard-val') || guardsEl;
-            lastGuardsStr = `0/${currentMinGuards}`;
+            lastGuardsStr = `${clearedCount}/${currentMinGuards}`;
             valSpan.textContent = lastGuardsStr;
+        }
+        if (data.lives !== undefined) {
+            renderLives(data.lives);
+        }
+        if (isReconnect) {
+            window.ui.showToast('Đã kết nối lại trận đấu! Tiến độ của bạn được giữ nguyên.', 'success');
         }
     });
 
@@ -297,6 +336,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Hết giờ hoặc Admin kết thúc -> MAZE_COLLAPSED
     network.on('MAZE_COLLAPSED', (data) => {
+        hasJoinedRoom = false;
         myStatus = 'TIMED_OUT';
         cachedWinners = data.winners || [];
         const isSpectator = !cachedWinners.some(w => w.mssv === currentMssv || w.name === currentName);

@@ -78,7 +78,9 @@ class GameRenderer {
         this.canvas.height = window.innerHeight;
     }
 
-    setMap(w, h, grid, minGuards = 9, spawnX = 1, spawnY = 1) {
+    setMap(w, h, grid, minGuards = 9, spawnX = 1, spawnY = 1, restoredClearedGuards = null, restoredHiddenChests = null, preserveExplored = false) {
+        const canPreserveExplored = preserveExplored && this.explored && this.explored.length === h && this.explored[0] && this.explored[0].length === w;
+
         this.mapW = w;
         this.mapH = h;
         this.grid = grid;
@@ -96,15 +98,19 @@ class GameRenderer {
         this.camX = this.targetCamX = spawnX * this.tileSize + this.tileSize / 2;
         this.camY = this.targetCamY = spawnY * this.tileSize + this.tileSize / 2;
 
-        // Reset dữ liệu trận đấu
+        // Reset hoặc khôi phục dữ liệu trận đấu
         this.myClearedGuards.clear();
+        if (Array.isArray(restoredClearedGuards)) {
+            restoredClearedGuards.forEach(gid => this.myClearedGuards.add(gid));
+        }
         this.otherRenderPos.clear();
         this.footprintTrail = [];
         this.lastRecordedStepX = spawnX;
         this.lastRecordedStepY = spawnY;
 
-        // Khởi tạo mảng explored[mapH][mapW] = false mỗi khi GAME_START
-        this.explored = Array.from({ length: this.mapH }, () => new Uint8Array(this.mapW));
+        if (!canPreserveExplored) {
+            this.explored = Array.from({ length: this.mapH }, () => new Uint8Array(this.mapW));
+        }
         this.visionBoostEndMs = 0;
         this.lastExploredX = -999;
         this.lastExploredY = -999;
@@ -113,6 +119,9 @@ class GameRenderer {
 
         if (this.hiddenChests) {
             this.hiddenChests.clear();
+            if (Array.isArray(restoredHiddenChests)) {
+                restoredHiddenChests.forEach(cid => this.hiddenChests.add(cid));
+            }
         }
 
         // Pre-render toàn bộ lớp tường & nền đường đi 1 lần duy nhất ra Offscreen Canvas

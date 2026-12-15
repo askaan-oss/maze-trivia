@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class PlayerState {
 
-    private final String sessionId;
+    private String sessionId;
     private String roomCode;
     private String studentId;
     private String playerName;
@@ -57,6 +57,10 @@ public class PlayerState {
 
     public String getSessionId() {
         return sessionId;
+    }
+
+    public void setSessionId(String sessionId) {
+        this.sessionId = sessionId;
     }
 
     public String getRoomCode() {
