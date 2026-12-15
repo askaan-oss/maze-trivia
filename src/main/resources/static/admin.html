@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multiplayer Maze Trivia — Admin Điều Hành</title>
+    <!-- Nhúng Google Fonts: Merriweather, Be Vietnam Pro, JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css?v=20261123_carto">
+    <style>
+        body {
+            overflow-y: auto;
+            background: var(--bg-parchment);
+            padding: 28px 16px;
+            display: flex;
+            justify-content: center;
+        }
+        .monitor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .monitor-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+        .stat-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 11px;
+            background: var(--bg-subtle);
+            border: 1.5px solid var(--ink-primary);
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--ink-primary);
+        }
+        .stat-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .monitor-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.85fr);
+            gap: 18px;
+            align-items: start;
+        }
+        @media (max-width: 960px) {
+            .monitor-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+        .monitor-canvas-wrap {
+            background: #231E1B;
+            border: 2px solid var(--ink-primary);
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        #adminMapCanvas {
+            width: 100%;
+            max-width: 720px;
+            aspect-ratio: 1 / 1;
+            display: block;
+            background: #F4EFE6;
+        }
+        .monitor-legend {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            font-size: 0.78rem;
+            color: #FAF7F0;
+            padding: 4px 6px;
+        }
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .monitor-roster-wrap {
+            border: 1.5px solid var(--border-faint);
+            background: var(--bg-parchment);
+            max-height: 680px;
+            overflow-y: auto;
+        }
+        .monitor-roster-wrap tr.roster-row {
+            cursor: pointer;
+            transition: background 0.12s ease;
+        }
+        .monitor-roster-wrap tr.roster-row:hover {
+            background: var(--bg-subtle);
+        }
+        .monitor-roster-wrap tr.roster-row.selected {
+            background: rgba(29, 78, 216, 0.14);
+            outline: 1.5px solid var(--accent-cobalt);
+        }
+        .roster-badge {
+            display: inline-block;
+            padding: 2px 7px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            font-family: var(--font-mono);
+            border: 1px solid currentColor;
+            white-space: nowrap;
+        }
+        .badge-moving { color: var(--accent-cobalt); background: rgba(29, 78, 216, 0.08); }
+        .badge-trivia { color: #B45309; background: rgba(217, 119, 6, 0.12); }
+        .badge-escaped { color: var(--accent-sage); background: rgba(45, 106, 79, 0.12); }
+        .badge-eliminated { color: var(--accent-crimson); background: rgba(185, 28, 28, 0.10); }
+        .badge-timeout { color: var(--ink-secondary); background: rgba(110, 101, 95, 0.10); }
+        #liveMonitorCard:fullscreen {
+            background: var(--bg-parchment);
+            padding: 20px;
+            overflow-y: auto;
+        }
+        #liveMonitorCard:fullscreen #adminMapCanvas {
+            max-width: min(82vh, 880px);
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <!-- Header Điều Hành -->
+        <div class="admin-header">
+            <div class="admin-title">
+                <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                Bảng Điều Hành Trận Đấu (Admin)
+            </div>
+            <div class="form-row">
+                <input type="password" id="adminPin" placeholder="Mã PIN Admin" value="123456" style="width: 140px; font-family: var(--font-mono);">
+                <span id="pinStatus" class="hud-value" style="font-size: 0.85rem; color: var(--accent-sage);">PIN Sẵn sàng</span>
+            </div>
+        </div>
+
+        <!-- 1. Tạo Phòng Mới -->
+        <div class="admin-card">
+            <h3>
+                <svg class="icon" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 14h-2v-4h2Zm0-6h-2V8h2Z"/></svg>
+                1. Khởi Tạo Phòng Thi Đấu (Bản Đồ & Câu Hỏi Tùy Chỉnh)
+            </h3>
+            <div class="form-row">
+                <label style="font-weight: 700; color: var(--ink-secondary); font-size: 0.85rem;">Kích thước bản đồ:</label>
+                <select id="selectMapSize" style="font-family: var(--font-body); font-weight: 600; padding: 10px 12px;">
+                    <option value="51">Đại Lộ Thám Hiểm (51×51) — Bản Đồ Lớn</option>
+                    <option value="45">Khu Rừng Cổ (45×45) — Bản Đồ Rộng</option>
+                    <option value="35" selected>Mê Cung Kinh Điển (35×35) — Tiêu Chuẩn</option>
+                </select>
+
+                <label style="font-weight: 700; color: var(--ink-secondary); font-size: 0.85rem;">Số câu tối thiểu mở Cánh cửa Phong ấn:</label>
+                <input type="number" id="inputMinGuards" value="9" min="1" max="40" style="width: 75px; font-family: var(--font-mono);">
+
+                <label style="font-weight: 700; color: var(--ink-secondary); font-size: 0.85rem;">Tổng Người giữ chìa khóa trên map:</label>
+                <input type="number" id="inputTotalGuards" value="18" min="1" max="40" style="width: 75px; font-family: var(--font-mono);">
+
+                <label style="font-weight: 700; color: var(--ink-secondary); font-size: 0.85rem;">Thời lượng (giây):</label>
+                <input type="number" id="inputDuration" value="420" style="width: 85px; font-family: var(--font-mono);">
+
+                <button class="btn-action" id="btnCreateRoom">
+                    <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                    Tạo Phòng Mới
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. Điều Hành Phòng Hiện Tại -->
+        <div class="admin-card" id="roomControlCard" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--ink-secondary); font-weight: 700; text-transform: uppercase;">MÃ PHÒNG (CHO CẢ LỚP NHẬP)</div>
+                    <div style="display: flex; align-items: center; gap: 12px; margin-top: 6px;">
+                        <span id="displayRoomCode" class="room-code-display">------</span>
+                        <button class="btn-action" id="btnCopyCode" style="padding: 8px 14px;">
+                            <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            Sao chép mã
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--ink-secondary); font-weight: 700; text-transform: uppercase;">TRẠNG THÁI PHÒNG</div>
+                    <div id="roomStatusBadge" style="font-size: 1.25rem; font-weight: 800; font-family: var(--font-mono); color: var(--accent-cobalt); margin-top: 6px;">WAITING</div>
+                    <div style="font-size: 0.85rem; color: var(--ink-secondary); margin-top: 4px;">
+                        Thời gian còn: <span id="adminTimer" style="color: var(--accent-brass); font-family: var(--font-mono); font-weight: 800;">--:--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Các nút thao tác trận đấu -->
+            <div class="form-row" style="margin-top: 12px; border-top: 1.5px solid var(--border-faint); padding-top: 16px;">
+                <button class="btn-action btn-success" id="btnStartGame">
+                    <svg class="icon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    Bắt Đầu Trận Đấu (Vào Game)
+                </button>
+                <button class="btn-action btn-danger" id="btnEndGame" disabled>
+                    <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/></svg>
+                    Kết Thúc Sớm
+                </button>
+                <button class="btn-action btn-gold" id="btnExportCsv">
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Tải File CSV Điểm Danh (Excel)
+                </button>
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 600; color: var(--ink-primary); cursor: pointer; user-select: none;">
+                    <input type="checkbox" id="chkSimpleCsv" style="width: 16px; height: 16px; accent-color: var(--accent-brass); cursor: pointer;">
+                    Chỉ xuất 2 cột (MSSV &amp; Họ tên)
+                </label>
+            </div>
+        </div>
+
+        <!-- 3. Danh Sách Phòng Chờ -->
+        <div class="admin-card" id="lobbyCard" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3>
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    2. Sĩ Số Phòng Chờ: <span id="lobbyCount" style="color: var(--accent-cobalt); font-family: var(--font-mono); font-weight: 800;">0</span> sinh viên
+                </h3>
+            </div>
+            <div style="max-height: 250px; overflow-y: auto;">
+                <table class="lobby-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 60px;">STT</th>
+                            <th style="width: 160px;">MSSV</th>
+                            <th>Họ và Tên</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lobbyList"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 4. Màn Hình Theo Dõi Trực Tiếp (God-View) -->
+        <div class="admin-card" id="liveMonitorCard" style="display: none;">
+            <div class="monitor-header">
+                <h3>
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    Màn Hình Theo Dõi Trực Tiếp (Toàn Cảnh Mê Cung)
+                </h3>
+                <div class="form-row" style="gap: 8px;">
+                    <button class="btn-action" id="btnAdminToggleNames" style="padding: 7px 12px; font-size: 0.82rem;">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <span id="adminToggleNamesLabel">Tên: Bật</span>
+                    </button>
+                    <button class="btn-action" id="btnAdminFullscreen" style="padding: 7px 12px; font-size: 0.82rem;">
+                        <svg class="icon" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                        Toàn màn hình
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thanh thống kê nhanh -->
+            <div class="monitor-stats">
+                <span class="stat-pill"><span class="stat-dot" style="background:#1D4ED8;"></span>Đang đi: <span id="statMoving">0</span></span>
+                <span class="stat-pill"><span class="stat-dot" style="background:#D97706;"></span>Giải đố: <span id="statTrivia">0</span></span>
+                <span class="stat-pill"><span class="stat-dot" style="background:#2D6A4F;"></span>Đã thoát: <span id="statEscaped">0</span></span>
+                <span class="stat-pill"><span class="stat-dot" style="background:#64748B;"></span>Bị loại: <span id="statEliminated">0</span></span>
+                <span class="stat-pill" style="margin-left:auto; color: var(--accent-brass);">
+                    <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span id="monitorTimer">--:--</span>
+                </span>
+            </div>
+
+            <div class="monitor-layout">
+                <!-- Bản đồ toàn cảnh không sương mù -->
+                <div class="monitor-canvas-wrap">
+                    <canvas id="adminMapCanvas" width="700" height="700"></canvas>
+                    <div class="monitor-legend">
+                        <span class="legend-item"><span class="stat-dot" style="background:#B91C1C;"></span>Chốt câu hỏi</span>
+                        <span class="legend-item"><span class="stat-dot" style="background:#B47B2B;"></span>Rương / Cổng đích</span>
+                        <span class="legend-item"><span class="stat-dot" style="background:#1D4ED8;"></span>Đang đi</span>
+                        <span class="legend-item"><span class="stat-dot" style="background:#D97706;"></span>Đang trả lời</span>
+                        <span class="legend-item"><span class="stat-dot" style="background:#2D6A4F;"></span>Đã thoát</span>
+                        <span class="legend-item"><span class="stat-dot" style="background:#0D9488;"></span>Có khiên</span>
+                    </div>
+                </div>
+
+                <!-- Bảng tiến độ sinh viên thời gian thực -->
+                <div class="monitor-roster-wrap">
+                    <table class="lobby-table" style="font-size: 0.82rem;">
+                        <thead>
+                            <tr>
+                                <th>Sinh viên (bấm để soi)</th>
+                                <th style="width: 64px; text-align: center;">Chìa</th>
+                                <th style="width: 50px; text-align: center;">Tim</th>
+                                <th style="width: 88px;">Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody id="liveRosterBody">
+                            <tr><td colspan="4" style="text-align:center; color:var(--ink-secondary);">Đang chờ trận đấu bắt đầu...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Bục Vinh Danh Trực Tiếp -->
+        <div class="admin-card" id="adminPodiumCard" style="display: none;">
+            <h3>
+                <svg class="icon" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H8v4h8v-4h-1c-.55 0-1-.45-1-1v-2.34c3.34-.82 5.5-3.8 5.5-7.66V4H4.5v7c0 3.86 2.16 6.84 5.5 7.66Z"/></svg>
+                Bảng Vinh Danh Trực Tiếp
+            </h3>
+            <table class="lobby-table">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">Hạng</th>
+                        <th>Họ và Tên</th>
+                        <th style="width: 140px;">MSSV</th>
+                        <th style="width: 140px;">Thời gian thoát</th>
+                        <th style="width: 100px;">Mạng</th>
+                    </tr>
+                </thead>
+                <tbody id="adminPodiumList"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast"></div>
+
+    <script src="js/admin.js?v=20261214_godview"></script>
+</body>
+</html>

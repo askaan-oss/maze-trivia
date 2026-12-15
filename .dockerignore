@@ -1,0 +1,8 @@
+target/
+.git/
+.gitignore
+*.md
+nbproject/
+.idea/
+.vscode/
+*.log

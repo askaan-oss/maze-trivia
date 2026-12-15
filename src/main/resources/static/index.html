@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Multiplayer Maze Trivia — Bản Đồ Thám Hiểm</title>
+    <!-- Nhúng Google Fonts: Merriweather, Be Vietnam Pro, JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css?v=20261123_carto">
+</head>
+<body>
+    <!-- Banner Mất Kết Nối -->
+    <div id="disconnect-banner">
+        <svg class="icon" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>Mất kết nối máy chủ! Đang tự động kết nối lại...</span>
+    </div>
+
+    <!-- 1. VIEW VÀO PHÒNG (#view-join) -->
+    <div id="view-join" class="view active">
+        <div class="join-card">
+            <div class="join-title">
+                <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                HẢI TRÌNH MÊ CUNG
+            </div>
+            <div class="join-subtitle">Multiplayer Maze Trivia — Điểm danh Lớp học</div>
+
+            <div id="join-error"></div>
+
+            <div class="form-group">
+                <label>Mã Phòng (6 ký tự):</label>
+                <input type="text" id="joinRoomCode" placeholder="VD: K7M9P2" maxlength="10" autocomplete="off" style="text-transform: uppercase;">
+            </div>
+
+            <div class="form-group">
+                <label>Mã Số Sinh Viên (MSSV):</label>
+                <input type="text" id="joinMssv" placeholder="VD: 2380600123" maxlength="20" autocomplete="off">
+            </div>
+
+            <div class="form-group">
+                <label>Họ và Tên:</label>
+                <input type="text" id="joinName" placeholder="VD: Nguyễn Văn A" maxlength="50" autocomplete="off">
+            </div>
+
+            <button class="btn-join" id="btnJoinRoom">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                Vào Phòng Chờ
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. VIEW PHÒNG CHỜ (#view-waiting) -->
+    <div id="view-waiting" class="view">
+        <div class="waiting-card">
+            <h2>ĐÃ VÀO PHÒNG CHỜ THÁM HIỂM</h2>
+            <p style="color: var(--ink-secondary); font-size: 0.85rem;">Mã phòng của bạn:</p>
+            <div class="room-badge" id="waitingRoomCode">------</div>
+
+            <div class="spinner"></div>
+            <p style="color: var(--accent-brass); font-weight: 700;">Đang đợi Giảng viên bắt đầu trận đấu...</p>
+
+            <div style="font-size: 0.85rem; color: var(--ink-secondary); margin-top: 4px;">
+                Sĩ số hiện tại: <span id="waitingCount" style="color: var(--accent-cobalt); font-weight: 700;">0</span> sinh viên
+            </div>
+
+            <div class="waiting-list-box" id="waitingList"></div>
+
+            <div class="rules-box">
+                <div style="font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
+                    Quy tắc thám hiểm:
+                </div>
+                - Vượt qua tối thiểu <b id="rulesMinGuards">9</b> Người giữ chìa khóa để mở Cánh cửa Phong ấn ở trung tâm.<br>
+                - Trả lời sai bị trừ 1 mạng (tối đa 5 mạng). Hết mạng sẽ chuyển sang bục theo dõi.<br>
+                - Hết giờ mê cung sẽ sụp đổ. Hãy thoát nhanh nhất có thể!
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. VIEW ĐẤU TRƯỜNG MÊ CUNG (#view-game) -->
+    <div id="view-game" class="view">
+        <div id="hud">
+            <div class="hud-item">
+                <span class="hud-label">Mạng:</span>
+                <span id="hudLives" class="lives-container"></span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Chìa khóa:</span>
+                <span id="hudGuards" class="hud-value">
+                    <svg class="icon icon-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 2.5 2.5"/></svg>
+                    <span class="guard-val">0/9</span>
+                </span>
+            </div>
+            <div class="hud-item" id="hudShieldItem" style="display: none;">
+                <span class="shield-badge">
+                    <svg class="icon icon-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    <span>Ấn Hộ Mệnh</span>
+                </span>
+            </div>
+            <div class="hud-item" id="hudTorchItem" style="display: none;">
+                <span class="torch-badge">
+                    <svg class="icon icon-torch" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+                    <span id="torchTimer">15s</span>
+                </span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Tọa độ:</span>
+                <span id="hudCoords" class="hud-value">(1, 1)</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Thời gian:</span>
+                <span id="hudTimer" class="hud-value">07:00</span>
+            </div>
+            <div class="hud-item">
+                <button id="btnToggleNames" class="hud-toggle-btn" title="Bật/Tắt hiển thị tên người chơi khác">Tên: Ẩn</button>
+            </div>
+        </div>
+
+        <div id="game-container">
+            <canvas id="gameCanvas"></canvas>
+
+            <div id="minimap-wrapper">
+                <button id="minimap-toggle">Ẩn</button>
+                <canvas id="minimapCanvas" width="150" height="150"></canvas>
+            </div>
+
+            <div id="dpad-container">
+                <button id="dpad-up" class="dpad-btn dpad-up">
+                    <svg class="icon" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>
+                </button>
+                <button id="dpad-left" class="dpad-btn dpad-left">
+                    <svg class="icon" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <div class="dpad-btn dpad-center"></div>
+                <button id="dpad-right" class="dpad-btn dpad-right">
+                    <svg class="icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+                <button id="dpad-down" class="dpad-btn dpad-down">
+                    <svg class="icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. VIEW BỤC VINH DANH TRỰC TIẾP (#view-podium) -->
+    <div id="view-podium" class="view">
+        <div class="podium-box">
+            <div class="podium-title">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H8v4h8v-4h-1c-.55 0-1-.45-1-1v-2.34c3.34-.82 5.5-3.8 5.5-7.66V4H4.5v7c0 3.86 2.16 6.84 5.5 7.66Z"/></svg>
+                BẢNG VINH DANH HẢI HÀNH
+            </div>
+            <div id="spectator-badge" class="spectator-badge" style="display: none;">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span>Bạn đã hết mạng hoặc mê cung sụp đổ — Đang theo dõi ở chế độ khán giả</span>
+            </div>
+            <p style="color: var(--ink-secondary); font-size: 0.9rem;">
+                Thời gian trận đấu còn lại: <span id="podium-timer" style="color: var(--accent-brass); font-weight: 700; font-family: var(--font-mono);">--:--</span>
+            </p>
+
+            <table class="podium-table">
+                <thead>
+                    <tr>
+                        <th>Hạng</th>
+                        <th>Họ và Tên</th>
+                        <th>MSSV</th>
+                        <th>Thời gian thoát</th>
+                        <th>Mạng</th>
+                    </tr>
+                </thead>
+                <tbody id="podium-list"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- MODAL TRIVIA CÂU HỎI -->
+    <div id="trivia-modal">
+        <div class="trivia-card">
+            <div class="trivia-header">
+                <div class="trivia-title">
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    THỬ THÁCH NGƯỜI GIỮ CHÌA KHÓA
+                </div>
+                <span style="font-size: 0.8rem; color: var(--ink-secondary);">Trả lời đúng để mở lối thông hành</span>
+            </div>
+            <div id="trivia-question" class="trivia-content">
+                Đang nạp câu hỏi khảo sát...
+            </div>
+            <div id="trivia-options" class="trivia-options"></div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast"></div>
+
+    <!-- Scripts -->
+    <script src="js/network.js?v=20261123_custommap"></script>
+    <script src="js/renderer.js?v=20261123_custommap"></script>
+    <script src="js/ui.js?v=20261123_custommap"></script>
+    <script src="js/main.js?v=20261123_custommap"></script>
+</body>
+</html>

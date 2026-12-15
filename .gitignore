@@ -1,0 +1,16 @@
+# Maven / Build output
+target/
+*.jar
+*.war
+
+# IDE / NetBeans / VSCode
+nbproject/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs & local env
+*.log
+.env
