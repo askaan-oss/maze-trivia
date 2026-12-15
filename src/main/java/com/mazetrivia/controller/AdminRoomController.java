@@ -33,6 +33,15 @@ public class AdminRoomController {
         this.matchResultService = matchResultService;
     }
 
+    @PostMapping("/api/admin/verify")
+    public ResponseEntity<?> verifyPin(
+            @RequestHeader(value = "X-Admin-Pin", required = false) String pin) {
+        if (!isValidPin(pin)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Sai mã PIN Admin"));
+        }
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
     @PostMapping("/api/admin/rooms")
     public ResponseEntity<?> createRoom(
             @RequestHeader(value = "X-Admin-Pin", required = false) String pin,

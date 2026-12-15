@@ -6,8 +6,17 @@
 let activeRoomCode = null;
 let adminWs = null;
 let adminHeartbeat = null;
+let verifiedAdminPin = '';
 
-const pinInput = document.getElementById('adminPin');
+const SESSION_PIN_KEY = 'maze_admin_pin';
+
+const adminLockScreen = document.getElementById('adminLockScreen');
+const adminMainContainer = document.getElementById('adminMainContainer');
+const lockPinInput = document.getElementById('lockPinInput');
+const btnUnlockAdmin = document.getElementById('btnUnlockAdmin');
+const lockError = document.getElementById('lockError');
+const btnLockAdmin = document.getElementById('btnLockAdmin');
+
 const roomControlCard = document.getElementById('roomControlCard');
 const displayRoomCode = document.getElementById('displayRoomCode');
 const roomStatusBadge = document.getElementById('roomStatusBadge');
@@ -93,9 +102,109 @@ if (btnAdminFullscreen && liveMonitorCard) {
     });
 }
 
+// ===================================================================
+// 0. XÁC THỰC MÃ PIN ADMIN & MÀN HÌNH KHÓA
+// ===================================================================
+function showLockError(msg) {
+    if (!lockError) return;
+    lockError.textContent = msg;
+    lockError.style.display = 'block';
+}
+
+function lockAdminPanel() {
+    verifiedAdminPin = '';
+    try { sessionStorage.removeItem(SESSION_PIN_KEY); } catch (e) {}
+    if (adminHeartbeat) {
+        clearInterval(adminHeartbeat);
+        adminHeartbeat = null;
+    }
+    if (adminWs) {
+        adminWs.close();
+        adminWs = null;
+    }
+    if (adminMainContainer) adminMainContainer.style.display = 'none';
+    if (adminLockScreen) adminLockScreen.style.display = 'flex';
+    if (lockPinInput) {
+        lockPinInput.value = '';
+        lockPinInput.focus();
+    }
+}
+
+async function verifyAndUnlock(pin, silent = false) {
+    const trimmed = (pin || '').trim();
+    if (!trimmed) {
+        if (!silent) showLockError('Vui lòng nhập mã PIN Admin!');
+        return false;
+    }
+
+    if (btnUnlockAdmin && !silent) btnUnlockAdmin.disabled = true;
+    if (lockError) lockError.style.display = 'none';
+
+    try {
+        const res = await fetch('/api/admin/verify', {
+            method: 'POST',
+            headers: { 'X-Admin-Pin': trimmed }
+        });
+
+        if (res.ok) {
+            verifiedAdminPin = trimmed;
+            try { sessionStorage.setItem(SESSION_PIN_KEY, trimmed); } catch (e) {}
+            if (adminLockScreen) adminLockScreen.style.display = 'none';
+            if (adminMainContainer) adminMainContainer.style.display = 'flex';
+            if (lockPinInput) lockPinInput.value = '';
+            return true;
+        } else {
+            try { sessionStorage.removeItem(SESSION_PIN_KEY); } catch (e) {}
+            if (!silent) {
+                showLockError('Sai mã PIN Admin! Vui lòng kiểm tra lại.');
+                if (lockPinInput) lockPinInput.focus();
+            }
+            return false;
+        }
+    } catch (e) {
+        if (!silent) showLockError('Không thể kết nối máy chủ: ' + e.message);
+        return false;
+    } finally {
+        if (btnUnlockAdmin) btnUnlockAdmin.disabled = false;
+    }
+}
+
+if (btnUnlockAdmin) {
+    btnUnlockAdmin.addEventListener('click', () => {
+        verifyAndUnlock(lockPinInput ? lockPinInput.value : '');
+    });
+}
+
+if (lockPinInput) {
+    lockPinInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            verifyAndUnlock(lockPinInput.value);
+        }
+    });
+}
+
+if (btnLockAdmin) {
+    btnLockAdmin.addEventListener('click', () => {
+        lockAdminPanel();
+        showToast('Đã khóa bảng điều hành Admin.');
+    });
+}
+
+// Tự kiểm tra phiên trong sessionStorage của tab hiện tại (tab ẩn danh mới luôn rỗng -> bị khóa)
+(async () => {
+    let saved = '';
+    try { saved = sessionStorage.getItem(SESSION_PIN_KEY) || ''; } catch (e) {}
+    if (saved) {
+        await verifyAndUnlock(saved, true);
+    } else if (lockPinInput) {
+        lockPinInput.focus();
+    }
+})();
+
 // 1. Tạo phòng mới qua REST API
 document.getElementById('btnCreateRoom').addEventListener('click', async () => {
-    const pin = pinInput.value.trim();
+    const pin = verifiedAdminPin;
     const durationSec = parseInt(document.getElementById('inputDuration').value, 10) || 420;
     const minGuards = parseInt(document.getElementById('inputMinGuards').value, 10) || 9;
     const totalGuards = parseInt(document.getElementById('inputTotalGuards').value, 10) || 18;
@@ -162,7 +271,7 @@ document.getElementById('btnCopyCode').addEventListener('click', () => {
 // 3. Bắt đầu trận đấu
 btnStartGame.addEventListener('click', async () => {
     if (!activeRoomCode) return;
-    const pin = pinInput.value.trim();
+    const pin = verifiedAdminPin;
 
     try {
         const res = await fetch(`/api/admin/rooms/${activeRoomCode}/start`, {
@@ -193,7 +302,7 @@ btnEndGame.addEventListener('click', async () => {
     if (!activeRoomCode) return;
     if (!confirm('Bạn có chắc muốn kết thúc sớm trận đấu? Toàn bộ sinh viên chưa thoát sẽ bị tính là Hết giờ.')) return;
 
-    const pin = pinInput.value.trim();
+    const pin = verifiedAdminPin;
     try {
         const res = await fetch(`/api/admin/rooms/${activeRoomCode}/end`, {
             method: 'POST',
@@ -214,7 +323,7 @@ btnEndGame.addEventListener('click', async () => {
 // 5. Xuất file CSV Điểm danh
 document.getElementById('btnExportCsv').addEventListener('click', () => {
     if (!activeRoomCode) return;
-    const pin = pinInput.value.trim();
+    const pin = verifiedAdminPin;
     const chkSimple = document.getElementById('chkSimpleCsv');
     const simpleParam = (chkSimple && chkSimple.checked) ? '&simple=true' : '';
     window.location.href = `/api/attendance/export?roomCode=${activeRoomCode}&pin=${encodeURIComponent(pin)}${simpleParam}`;
