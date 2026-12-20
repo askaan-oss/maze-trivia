@@ -55,12 +55,13 @@ public class AdminRoomController {
         int minGuards = request != null && request.getMinGuards() > 0 ? request.getMinGuards() : 9;
         int totalGuards = request != null && request.getTotalGuards() > 0 ? request.getTotalGuards() : 18;
         int mapSize = request != null && request.getMapSize() > 0 ? request.getMapSize() : 35;
+        int maxLives = request != null && request.getMaxLives() > 0 ? Math.min(request.getMaxLives(), 50) : 5;
 
         if (totalGuards < minGuards) {
             totalGuards = minGuards;
         }
 
-        GameRoom room = roomManager.createRandomRoom(durationSec, minGuards, totalGuards, mapSize);
+        GameRoom room = roomManager.createRandomRoom(durationSec, minGuards, totalGuards, mapSize, maxLives);
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("roomCode", room.getRoomCode());
@@ -68,6 +69,7 @@ public class AdminRoomController {
         response.put("minGuards", minGuards);
         response.put("totalGuards", totalGuards);
         response.put("mapSize", mapSize);
+        response.put("maxLives", room.getMaxLives());
         response.put("status", room.getStatus().name());
 
         return ResponseEntity.ok(response);

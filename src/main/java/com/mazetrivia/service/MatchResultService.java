@@ -30,8 +30,14 @@ public class MatchResultService {
 
     @Async("matchResultExecutor")
     public CompletableFuture<Long> recordJoin(String roomCode, String studentId, String playerName) {
+        return recordJoin(roomCode, studentId, playerName, 5);
+    }
+
+    @Async("matchResultExecutor")
+    public CompletableFuture<Long> recordJoin(String roomCode, String studentId, String playerName, int initialLives) {
         try {
             MatchResult record = new MatchResult(roomCode, studentId, playerName);
+            record.setLivesLeft(Math.max(1, initialLives));
             MatchResult saved = matchResultRepository.save(record);
             return CompletableFuture.completedFuture(saved.getId());
         } catch (Exception e) {

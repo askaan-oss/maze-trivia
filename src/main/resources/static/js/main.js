@@ -42,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentMssv = '';
     let currentName = '';
     let currentMinGuards = 9;
+    let currentMaxLives = 5;
     let mySpawnX = 1;
     let mySpawnY = 1;
     let cachedWinners = [];
@@ -75,11 +76,15 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderLives(lives) {
         if (!livesEl || lastLivesRendered === lives) return;
         lastLivesRendered = lives;
-        let heartsHtml = '';
         const heartSvgLive = '<svg class="icon icon-heart-live" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
         const heartSvgLost = '<svg class="icon icon-heart-lost" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+        if (currentMaxLives > 10) {
+            livesEl.innerHTML = `${heartSvgLive}<span style="font-family:var(--font-mono);font-weight:800;margin-left:4px;">${lives}/${currentMaxLives}</span>`;
+            return;
+        }
+        let heartsHtml = '';
         for (let i = 0; i < lives; i++) heartsHtml += heartSvgLive;
-        for (let i = lives; i < 5; i++) heartsHtml += heartSvgLost;
+        for (let i = lives; i < currentMaxLives; i++) heartsHtml += heartSvgLost;
         livesEl.innerHTML = heartsHtml;
     }
 
@@ -205,11 +210,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.minGuards) {
             currentMinGuards = data.minGuards;
         }
+        if (data.maxLives) {
+            currentMaxLives = data.maxLives;
+        }
         mySpawnX = data.spawnX || 1;
         mySpawnY = data.spawnY || 1;
         const rulesGuards = document.getElementById('rulesMinGuards');
         if (rulesGuards) {
             rulesGuards.textContent = currentMinGuards;
+        }
+        const rulesLives = document.getElementById('rulesMaxLives');
+        if (rulesLives) {
+            rulesLives.textContent = currentMaxLives;
         }
         switchView(viewWaiting);
     });
@@ -256,6 +268,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.minGuards) {
             currentMinGuards = data.minGuards;
         }
+        if (data.maxLives) {
+            currentMaxLives = data.maxLives;
+        }
         if (data.spawnX !== undefined) mySpawnX = data.spawnX;
         if (data.spawnY !== undefined) mySpawnY = data.spawnY;
 
@@ -291,6 +306,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (data.lives !== undefined) {
             renderLives(data.lives);
+        } else {
+            renderLives(currentMaxLives);
         }
         if (isReconnect) {
             window.ui.showToast('Đã kết nối lại trận đấu! Tiến độ của bạn được giữ nguyên.', 'success');

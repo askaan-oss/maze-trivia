@@ -50,20 +50,28 @@ public class RoomManager {
     }
 
     public GameRoom createRoom(String roomCode, int durationSec, int minGuards, int totalGuards, int mapSize, RoomStatus initialStatus) {
+        return createRoom(roomCode, durationSec, minGuards, totalGuards, mapSize, GameRoom.MAX_LIVES, initialStatus);
+    }
+
+    public GameRoom createRoom(String roomCode, int durationSec, int minGuards, int totalGuards, int mapSize, int maxLives, RoomStatus initialStatus) {
         MazeMap customMap = new MazeMap(mapSize, mapSize, totalGuards, System.currentTimeMillis());
-        GameRoom room = new GameRoom(roomCode, durationSec, minGuards, customMap, packetCodec,
+        GameRoom room = new GameRoom(roomCode, durationSec, minGuards, maxLives, customMap, packetCodec,
                 questionCacheService, matchResultService, initialStatus);
         rooms.put(roomCode, room);
-        log.info("[RoomManager] Đã tạo phòng mới: {} (Size: {}x{}, Guards: {}/{}, Trạng thái: {})",
-                roomCode, customMap.getWidth(), customMap.getHeight(), minGuards, customMap.getGuardPositions().size(), initialStatus);
+        log.info("[RoomManager] Đã tạo phòng mới: {} (Size: {}x{}, Guards: {}/{}, Mạng: {}, Trạng thái: {})",
+                roomCode, customMap.getWidth(), customMap.getHeight(), minGuards, customMap.getGuardPositions().size(), room.getMaxLives(), initialStatus);
         return room;
     }
 
     public GameRoom createRandomRoom(int durationSec, int minGuards) {
-        return createRandomRoom(durationSec, minGuards, 18, 35);
+        return createRandomRoom(durationSec, minGuards, 18, 35, GameRoom.MAX_LIVES);
     }
 
     public GameRoom createRandomRoom(int durationSec, int minGuards, int totalGuards, int mapSize) {
+        return createRandomRoom(durationSec, minGuards, totalGuards, mapSize, GameRoom.MAX_LIVES);
+    }
+
+    public GameRoom createRandomRoom(int durationSec, int minGuards, int totalGuards, int mapSize, int maxLives) {
         String code;
         do {
             StringBuilder sb = new StringBuilder(6);
@@ -73,7 +81,7 @@ public class RoomManager {
             code = sb.toString();
         } while (rooms.containsKey(code));
 
-        return createRoom(code, durationSec, minGuards, totalGuards, mapSize, RoomStatus.WAITING);
+        return createRoom(code, durationSec, minGuards, totalGuards, mapSize, maxLives, RoomStatus.WAITING);
     }
 
     public GameRoom getRoom(String roomCode) {

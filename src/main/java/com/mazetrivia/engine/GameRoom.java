@@ -36,6 +36,7 @@ public class GameRoom {
 
     private final int minGuards;
     private final int durationSec;
+    private final int maxLives;
     private long startTimeMs = 0L;
     private long endTimeMs = 0L;
 
@@ -49,9 +50,17 @@ public class GameRoom {
     public GameRoom(String roomCode, int durationSec, int minGuards, MazeMap mazeMap,
                     PacketCodec packetCodec, QuestionCacheService questionCacheService,
                     MatchResultService matchResultService, RoomStatus initialStatus) {
+        this(roomCode, durationSec, minGuards, MAX_LIVES, mazeMap, packetCodec,
+                questionCacheService, matchResultService, initialStatus);
+    }
+
+    public GameRoom(String roomCode, int durationSec, int minGuards, int maxLives, MazeMap mazeMap,
+                    PacketCodec packetCodec, QuestionCacheService questionCacheService,
+                    MatchResultService matchResultService, RoomStatus initialStatus) {
         this.roomCode = roomCode;
         this.durationSec = durationSec;
         this.minGuards = minGuards;
+        this.maxLives = Math.max(1, Math.min(maxLives, 50));
         this.mazeMap = mazeMap;
         this.packetCodec = packetCodec;
         this.questionCacheService = questionCacheService;
@@ -159,6 +168,7 @@ public class GameRoom {
             reconnectStart.put("clearedGuards", new ArrayList<>(saved.getClearedGuards()));
             reconnectStart.put("hiddenChests", new ArrayList<>(chestRespawnAt.keySet()));
             reconnectStart.put("lives", saved.getLives());
+            reconnectStart.put("maxLives", maxLives);
             reconnectStart.put("hasShield", saved.isHasShield());
             reconnectStart.put("status", saved.getStatus().name());
             sendToSession(session, packetCodec.toJson(reconnectStart));
@@ -199,12 +209,13 @@ public class GameRoom {
         int spawnY = spawns[spawnIdx][1];
 
         PlayerState player = new PlayerState(sessionId, roomCode, mssv, name, spawnX, spawnY);
+        player.setLives(maxLives);
         player.setStatus(PlayerStatus.WAITING);
         sessions.put(sessionId, session);
         players.put(sessionId, player);
 
         // Ghi DB bất đồng bộ lúc JOIN
-        matchResultService.recordJoin(roomCode, mssv, name).thenAccept(player::setMatchResultId);
+        matchResultService.recordJoin(roomCode, mssv, name, maxLives).thenAccept(player::setMatchResultId);
 
         log.info("[GameRoom {}] Sinh viên {} - {} đã JOIN phòng chờ tại Spawn ({}, {}). Sĩ số: {}",
                 roomCode, mssv, name, spawnX, spawnY, players.size());
@@ -214,6 +225,7 @@ public class GameRoom {
         joinOk.put("t", "JOIN_OK");
         joinOk.put("roomCode", roomCode);
         joinOk.put("minGuards", minGuards);
+        joinOk.put("maxLives", maxLives);
         joinOk.put("totalGuards", mazeMap.getGuardPositions().size());
         joinOk.put("w", mazeMap.getWidth());
         joinOk.put("h", mazeMap.getHeight());
@@ -243,12 +255,13 @@ public class GameRoom {
         // Cập nhật tất cả người chơi sang MOVING và đưa về đúng vị trí spawn ban đầu
         for (PlayerState p : players.values()) {
             p.setStatus(PlayerStatus.MOVING);
+            p.setLives(maxLives);
             p.setHasShield(false);
             p.setX(p.getSpawnX());
             p.setY(p.getSpawnY());
             p.setPrevX(p.getSpawnX());
             p.setPrevY(p.getSpawnY());
-            matchResultService.recordStatusUpdate(p.getMatchResultId(), PlayerStatus.MOVING, 0, 5, null);
+            matchResultService.recordStatusUpdate(p.getMatchResultId(), PlayerStatus.MOVING, 0, maxLives, null);
         }
 
         // Broadcast GAME_START đồng loạt
@@ -275,6 +288,7 @@ public class GameRoom {
         gameStart.put("endTimeMs", endTimeMs);
         gameStart.put("serverNowMs", System.currentTimeMillis());
         gameStart.put("minGuards", minGuards);
+        gameStart.put("maxLives", maxLives);
         gameStart.put("totalGuards", mazeMap.getGuardPositions().size());
         return packetCodec.toJson(gameStart);
     }
@@ -684,8 +698,8 @@ public class GameRoom {
                 msg = "Nhặt được Đuốc Soi Sáng! Mở rộng tầm nhìn trong 15 giây.";
             }
         } else if (roll < 85) {
-            // 20% INK_POTION: nếu p.lives < MAX_LIVES thì p.lives++, thông báo "Nhặt được Bình Mực Hồi Sinh! Hồi +1 trái tim." (nếu đã đầy 5 tim thì tự chuyển thành TORCH_FLARE).
-            if (player.getLives() < MAX_LIVES) {
+            // 20% INK_POTION: nếu p.lives < maxLives thì p.lives++, thông báo hồi +1 trái tim (nếu đã đầy thì chuyển sang TORCH_FLARE).
+            if (player.getLives() < maxLives) {
                 player.setLives(player.getLives() + 1);
                 item = "INK_POTION";
                 msg = "Nhặt được Bình Mực Hồi Sinh! Hồi +1 trái tim.";
@@ -763,5 +777,9 @@ public class GameRoom {
 
     public int getPlayerCount() {
         return players.size();
+    }
+
+    public int getMaxLives() {
+        return maxLives;
     }
 }

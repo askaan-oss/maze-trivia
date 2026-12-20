@@ -5,6 +5,7 @@ public class CreateRoomRequest {
     private int minGuards = 9;
     private int totalGuards = 24;
     private int mapSize = 51;
+    private int maxLives = 5;
 
     public CreateRoomRequest() {
     }
@@ -46,5 +47,13 @@ public class CreateRoomRequest {
 
     public void setMapSize(int mapSize) {
         this.mapSize = mapSize;
+    }
+
+    public int getMaxLives() {
+        return maxLives;
+    }
+
+    public void setMaxLives(int maxLives) {
+        this.maxLives = maxLives;
     }
 }

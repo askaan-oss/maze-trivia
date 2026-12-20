@@ -209,6 +209,7 @@ document.getElementById('btnCreateRoom').addEventListener('click', async () => {
     const minGuards = parseInt(document.getElementById('inputMinGuards').value, 10) || 9;
     const totalGuards = parseInt(document.getElementById('inputTotalGuards').value, 10) || 18;
     const mapSize = parseInt(document.getElementById('selectMapSize').value, 10) || 35;
+    const maxLives = parseInt(document.getElementById('inputMaxLives')?.value, 10) || 5;
 
     try {
         const res = await fetch('/api/admin/rooms', {
@@ -217,7 +218,7 @@ document.getElementById('btnCreateRoom').addEventListener('click', async () => {
                 'Content-Type': 'application/json',
                 'X-Admin-Pin': pin
             },
-            body: JSON.stringify({ durationSec, minGuards, totalGuards, mapSize })
+            body: JSON.stringify({ durationSec, minGuards, totalGuards, mapSize, maxLives })
         });
 
         if (!res.ok) {
