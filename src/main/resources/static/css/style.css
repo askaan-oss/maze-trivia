@@ -42,6 +42,7 @@ body {
     overflow: hidden;
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
 }
 
 /* --- Inline Vector Icons (Thay thế toàn bộ Emoji) --- */
@@ -529,31 +530,34 @@ body {
 /* --- Virtual D-Pad Mobile --- */
 #dpad-container {
     position: absolute;
-    bottom: 24px;
-    right: 24px;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    right: 18px;
     width: 180px;
     height: 180px;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
-    gap: 6px;
-    z-index: 90;
+    gap: 7px;
+    z-index: 95;
+    touch-action: none;
+    -webkit-touch-callout: none;
 }
 
 .dpad-btn {
-    background: rgba(250, 247, 240, 0.92);
+    background: rgba(250, 247, 240, 0.94);
     border: 2px solid var(--ink-primary);
-    border-radius: 4px;
+    border-radius: 6px;
     color: var(--ink-primary);
-    font-size: 1.25rem;
+    font-size: 1.35rem;
     font-weight: bold;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     box-shadow: 2px 2px 0 var(--ink-primary);
-    touch-action: manipulation;
-    transition: all 0.1s;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    transition: transform 0.08s, background 0.08s;
 }
 
 .dpad-btn:active {
@@ -1015,4 +1019,109 @@ input:focus, select:focus {
     font-family: var(--font-mono);
     font-weight: 700;
     color: var(--accent-cobalt);
+}
+
+/* ===================================================================
+   TỐI ƯU GIAO DIỆN ĐIỆN THOẠI (MOBILE RESPONSIVE)
+   =================================================================== */
+@media (max-width: 768px) {
+    #hud {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        height: auto;
+        min-height: 44px;
+        padding: 6px 10px;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        justify-content: space-between;
+    }
+
+    .hud-item {
+        gap: 4px;
+        font-size: 0.82rem;
+    }
+
+    .hud-label {
+        display: none;
+    }
+
+    #hudTimer {
+        font-size: 0.95rem;
+    }
+
+    .hud-toggle-btn {
+        padding: 3px 8px;
+        font-size: 0.72rem;
+    }
+
+    /* Đẩy D-Pad cao lên vùng ngón cái thoải mái, tránh thanh điều hướng điện thoại */
+    #dpad-container {
+        bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+        right: 14px;
+        width: 174px;
+        height: 174px;
+        gap: 7px;
+    }
+
+    .dpad-btn .icon {
+        width: 1.35em;
+        height: 1.35em;
+        stroke-width: 2.5;
+    }
+
+    /* Thu gọn & nâng Minimap đồng bộ ngang hàng D-Pad, không đè nhau */
+    #minimap-wrapper {
+        bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+        left: 12px;
+        width: 112px;
+        height: 112px;
+    }
+
+    /* Modal câu hỏi gọn, cuộn mượt trên màn hình nhỏ */
+    #trivia-modal {
+        padding: 12px;
+    }
+
+    .trivia-card {
+        padding: 18px 16px;
+        max-height: 88dvh;
+        overflow-y: auto;
+    }
+
+    .trivia-content {
+        font-size: 0.98rem;
+    }
+
+    .trivia-opt-btn {
+        padding: 12px 14px;
+        font-size: 0.92rem;
+    }
+
+    /* Toast nổi trên HUD gọn gàng */
+    #toast {
+        max-width: 92vw;
+        font-size: 0.85rem;
+    }
+}
+
+@media (max-width: 480px) {
+    /* Ẩn tọa độ (x, y) trên màn hình điện thoại nhỏ để HUD không bị chật */
+    #hudCoords {
+        display: none;
+    }
+
+    #dpad-container {
+        bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+        right: 12px;
+        width: 168px;
+        height: 168px;
+    }
+
+    #minimap-wrapper {
+        bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+        left: 10px;
+        width: 102px;
+        height: 102px;
+    }
 }
